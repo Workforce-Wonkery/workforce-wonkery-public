@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "wordpress"
 ART = ROOT / "qa" / "artifacts" / "public-preview"
 CASES = (
-    ("home", "templates/homepage-editorial.html", "ww-pilot-v6", "page-id-1943"),
+    ("home", "templates/homepage-editorial.html", "ww-home-refresh", "page-id-1943"),
     ("policy", "templates/policy-editorial.html", "ww-policy-page", "page-id-6"),
     ("data", "templates/data-editorial.html", "wd-landing", "page-id-2896"),
     ("practice", "templates/practice-editorial-v2.html", "ww-practice-v2", "page-id-935"),
