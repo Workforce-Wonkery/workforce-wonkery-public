@@ -1,0 +1,83 @@
+name: Public companion CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: public-companion-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Validate public export boundary and data
+        run: python tests/validate_public_export.py
+      - name: Check inline JavaScript syntax in WordPress templates
+        run: python tests/validate_public_source_js.py
+      - name: Check reader-facing JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            node --check "$file"
+          done < <(find src/wordpress/javascript -type f -name '*.js' -print0)
+      - name: Lint exported WordPress PHP
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            echo "Checking $file"
+            php -l "$file"
+          done < <(find src/wordpress/plugins -type f -name '*.php' -print0)
+      - name: Write public CI summary
+        if: always()
+        run: |
+          {
+            echo "## Workforce Wonkery public companion CI"
+            echo
+            echo "- Repository boundary and provenance checked"
+            echo "- Public JSON parsed and runtime hashes checked"
+            echo "- Exported and inline JavaScript syntax checked"
+            echo "- Exported WordPress PHP linted"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+  public-source-visual:
+    # Test local snapshots of approved public source. Do not pull in private
+    # WordPress snapshot content or execute production mutations.
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install public visual-test browser
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Check public WordPress source at desktop tablet and mobile
+        run: python tests/public_source_visual_preview.py
+      - name: Upload public-only visual preview evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: public-source-visual-evidence
+          path: qa/artifacts/public-preview
+          if-no-files-found: warn
+          retention-days: 7
